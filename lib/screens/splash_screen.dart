@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../main.dart';
+import '../models/ble_device.dart';
+import '../services/tail_light_ble_service.dart';
+import '../services/tail_light_state_persistence.dart';
+import 'dashboard_screen.dart';
 import 'discovery_screen.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -85,21 +89,59 @@ class _SplashScreenState extends State<SplashScreen>
     if (mounted) _navigate();
   }
 
-  void _navigate() {
+  Future<void> _navigate() async {
     if (_navigating) return;
     _navigating = true;
-    Navigator.of(context).pushReplacement(
-      PageRouteBuilder(
-        pageBuilder: (ctx, animation, _) => const DiscoveryScreen(),
-        transitionsBuilder: (ctx, animation, _, child) {
-          return FadeTransition(
-            opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
-            child: child,
-          );
-        },
-        transitionDuration: const Duration(milliseconds: 400),
-      ),
-    );
+
+    // Check if already connected
+    final ble = TailLightBleService.instance;
+    final persistence = TailLightStatePersistence.instance;
+
+    // If device is already connected, navigate to dashboard
+    if (ble.connectedDevice != null) {
+      final cachedDevice = persistence.getCachedDevice();
+      if (cachedDevice != null && mounted) {
+        final device = BleDevice(
+          name: cachedDevice.name,
+          address: cachedDevice.address,
+          rssi: 0,
+          isKnown: true,
+          bluetoothDevice: ble.connectedDevice,
+        );
+        Navigator.of(context).pushReplacement(
+          PageRouteBuilder(
+            pageBuilder: (ctx, animation, _) => DashboardScreen(
+              device: device,
+              initialBleModeEnabled: false,
+            ),
+            transitionsBuilder: (ctx, animation, _, child) {
+              return FadeTransition(
+                opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
+                child: child,
+              );
+            },
+            transitionDuration: const Duration(milliseconds: 400),
+          ),
+        );
+        return;
+      }
+    }
+
+    // Otherwise navigate to discovery screen
+    if (mounted) {
+      Navigator.of(context).pushReplacement(
+        PageRouteBuilder(
+          pageBuilder: (ctx, animation, _) => const DiscoveryScreen(),
+          transitionsBuilder: (ctx, animation, _, child) {
+            return FadeTransition(
+              opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
+              child: child,
+            );
+          },
+          transitionDuration: const Duration(milliseconds: 400),
+        ),
+      );
+    }
   }
 
   @override

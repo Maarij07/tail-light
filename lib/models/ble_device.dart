@@ -1,14 +1,18 @@
+import 'package:flutter_blue_plus/flutter_blue_plus.dart';
+
 class BleDevice {
   final String name;
   final String address;
   final int rssi;
   final bool isKnown;
+  final BluetoothDevice? bluetoothDevice;
 
   const BleDevice({
     required this.name,
     required this.address,
     required this.rssi,
     required this.isKnown,
+    this.bluetoothDevice,
   });
 }
 

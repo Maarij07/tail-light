@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../main.dart';
 import '../models/ble_device.dart';
+import '../services/tail_light_ble_service.dart';
 import '../widgets/shared_widgets.dart';
 import 'dashboard_screen.dart';
 
@@ -21,13 +22,14 @@ class _ConnectingScreenState extends State<ConnectingScreen>
   final List<int> _stepStates = [1, 0, 0];
   bool _done = false;
   bool _hasError = false;
+  String? _errorMessage;
 
   late final AnimationController _spinController;
 
   static const _steps = [
     'Establishing connection',
     'Discovering GATT services',
-    'Preparing interface',
+    'Enabling BLE mode',
   ];
 
   @override
@@ -42,33 +44,53 @@ class _ConnectingScreenState extends State<ConnectingScreen>
   }
 
   Future<void> _runSteps() async {
-    await Future.delayed(const Duration(milliseconds: 1200));
-    if (!mounted) return;
-    setState(() {
-      _stepStates[0] = 2;
-      _stepStates[1] = 1;
-    });
+    try {
+      await TailLightBleService.instance.connect(
+        widget.device,
+        onPhase: (phase) {
+          if (!mounted) return;
+          setState(() {
+            switch (phase) {
+              case TailLightConnectionPhase.connecting:
+                _stepStates[0] = 1;
+                _stepStates[1] = 0;
+                _stepStates[2] = 0;
+                break;
+              case TailLightConnectionPhase.discoveringServices:
+                _stepStates[0] = 2;
+                _stepStates[1] = 1;
+                _stepStates[2] = 0;
+                break;
+              case TailLightConnectionPhase.ready:
+                _stepStates[0] = 2;
+                _stepStates[1] = 2;
+                _stepStates[2] = 2;
+                break;
+            }
+          });
+        },
+      );
 
-    await Future.delayed(const Duration(milliseconds: 1500));
-    if (!mounted) return;
-    setState(() {
-      _stepStates[1] = 2;
-      _stepStates[2] = 1;
-    });
-
-    await Future.delayed(const Duration(milliseconds: 800));
-    if (!mounted) return;
-    setState(() {
-      _stepStates[2] = 2;
-      _done = true;
-    });
+      if (!mounted) return;
+      setState(() => _done = true);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        final activeIndex = _stepStates.indexOf(1);
+        if (activeIndex >= 0) {
+          _stepStates[activeIndex] = 0;
+        }
+        _hasError = true;
+        _errorMessage = error.toString();
+      });
+    }
   }
 
   void _openDashboard() {
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(
         pageBuilder: (ctx, animation, _) =>
-            DashboardScreen(device: widget.device),
+            DashboardScreen(device: widget.device, initialBleModeEnabled: true),
         transitionsBuilder: (ctx, animation, _, child) {
           final fade = CurvedAnimation(
             parent: animation,
@@ -88,6 +110,7 @@ class _ConnectingScreenState extends State<ConnectingScreen>
       _stepStates[2] = 0;
       _done = false;
       _hasError = false;
+      _errorMessage = null;
     });
     _runSteps();
   }
@@ -289,8 +312,9 @@ class _ConnectingScreenState extends State<ConnectingScreen>
                               color: AppColors.neonFrost.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
-                                color:
-                                    AppColors.neonFrost.withValues(alpha: 0.3),
+                                color: AppColors.neonFrost.withValues(
+                                  alpha: 0.3,
+                                ),
                               ),
                             ),
                             child: const Icon(
@@ -348,6 +372,17 @@ class _ConnectingScreenState extends State<ConnectingScreen>
                     _stepRow(1),
                     _stepConnector(1),
                     _stepRow(2),
+                    if (_errorMessage != null) ...[
+                      const SizedBox(height: 18),
+                      Text(
+                        _errorMessage!,
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          color: AppColors.crimson,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -366,16 +401,16 @@ class _ConnectingScreenState extends State<ConnectingScreen>
                         onPressed: _openDashboard,
                       )
                     : _hasError
-                        ? PrimaryButton(
-                            key: const ValueKey('retry'),
-                            label: 'RETRY CONNECTION',
-                            icon: Icons.refresh_rounded,
-                            onPressed: _retry,
-                          )
-                        : SecondaryButton(
-                            key: const ValueKey('wait'),
-                            label: 'CONNECTING…',
-                          ),
+                    ? PrimaryButton(
+                        key: const ValueKey('retry'),
+                        label: 'RETRY CONNECTION',
+                        icon: Icons.refresh_rounded,
+                        onPressed: _retry,
+                      )
+                    : SecondaryButton(
+                        key: const ValueKey('wait'),
+                        label: 'CONNECTING…',
+                      ),
               ),
             ),
           ],

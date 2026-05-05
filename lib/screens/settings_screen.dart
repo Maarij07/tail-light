@@ -13,9 +13,7 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _autoConnect = true;
-  String _defaultMode = 'standard';
   String _deviceName = 'Tail-L Pro';
-  int _effectSpeed = 60;
 
   void _editDeviceName() {
     final controller = TextEditingController(text: _deviceName);
@@ -163,39 +161,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           subtitle: 'Reconnect to last device on launch',
                           value: _autoConnect,
                           onChanged: (v) => setState(() => _autoConnect = v),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 28),
-
-                  // DEFAULTS
-                  const SectionLabel('DEFAULTS'),
-                  const SizedBox(height: 10),
-                  SurfaceCard(
-                    child: Column(
-                      children: [
-                        _segmentedRow(
-                          label: 'Mode on Connect',
-                          options: const [
-                            ('standard', 'Standard'),
-                            ('rgb', 'RGB'),
-                          ],
-                          selected: _defaultMode,
-                          onChanged: (v) => setState(() => _defaultMode = v),
-                        ),
-                        const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 16),
-                          child: AppDivider(),
-                        ),
-                        _sliderRow(
-                          label: 'Effect Speed',
-                          value: _effectSpeed,
-                          min: 10,
-                          max: 120,
-                          unit: 'BPM',
-                          onChanged: (v) => setState(() => _effectSpeed = v),
                         ),
                       ],
                     ),
